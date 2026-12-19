@@ -43,6 +43,14 @@ Four screens: **Volunteer** (claim, pick up, deliver), **Shelter desk** (post ne
 coming), **Collection point** (record donations, hand over bundles) and **Coordinator board**
 (ranked shelters, map, ledger, live proof tests).
 
+### How it works
+
+<table>
+<tr><td align="center" valign="top"><img src="docs/screenshots/05-desk.png" alt="Shelter desk" width="120"><br><sub><b>1.</b> Shelter desk posts tonight's need</sub></td><td align="center" valign="top"><img src="docs/screenshots/01-bundles.png" alt="Volunteer bundle list" width="120"><br><sub><b>2.</b> Volunteer sees bundles, most urgent first</sub></td><td align="center" valign="top"><img src="docs/screenshots/02-claimed.png" alt="Claim confirmed" width="120"><br><sub><b>3.</b> Claims one: 45 min to pick up</sub></td><td align="center" valign="top"><img src="docs/screenshots/04-race-lost.png" alt="Lost race" width="120"><br><sub><b>4.</b> Two tap the same bundle: the other gets nearby ones</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/03-lease.png" alt="Lease countdown" width="120"><br><sub><b>5.</b> Picks up before the lease runs out</sub></td><td align="center" valign="top"><img src="docs/screenshots/06-reroute.png" alt="Re-route offer" width="120"><br><sub><b>6.</b> Need drops: re-routed live</sub></td><td align="center" valign="top"><img src="docs/screenshots/07-slide.png" alt="Slide to hand in" width="120"><br><sub><b>7.</b> Slides to confirm hand-in</sub></td><td align="center" valign="top"><img src="docs/screenshots/08-delivered.png" alt="Delivered" width="120"><br><sub><b>8.</b> Delivered, ledger balanced</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="docs/screenshots/09-board.jpg" alt="Coordinator board" width="360"><br><sub><b>9.</b> Coordinator board: ranked shelters, map, ledger</sub></td><td colspan="2" align="center" valign="top"><img src="docs/screenshots/10-proof.jpg" alt="Proof tests on AWS" width="360"><br><sub><b>10.</b> Live proof tests E1–E6 passing on AWS</sub></td></tr>
+</table>
+
 ## Test cases solved
 
 Seven evaluation tests, run against the deployed AWS stack (DynamoDB, Step Functions, Lambda in
