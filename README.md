@@ -1,4 +1,4 @@
-# Kambal Khata (कंबल खाता)
+# Kambal Khata 
 
 [![CI](https://github.com/hasishinfant/kambal-khata/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hasishinfant/kambal-khata/actions/workflows/ci.yml)
 
