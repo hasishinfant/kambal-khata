@@ -1,0 +1,44 @@
+{
+  "name": "kambal-khata",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kambal Khata: an append-only custody ledger for donated winter goods going to Delhi night shelters.",
+  "type": "module",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "packages/backend",
+    "packages/web",
+    "packages/infra"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm run dev -w @kk/backend",
+    "dev:web": "npm run dev -w @kk/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:it": "vitest run --config vitest.it.config.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json",
+    "build:web": "npm run build -w @kk/web",
+    "synth": "npm run synth -w @kk/infra",
+    "deploy": "tsx scripts/deploy.ts",
+    "loadtest": "tsx scripts/loadtest.ts",
+    "replay": "tsx scripts/replay.ts",
+    "fetch:dusib": "tsx scripts/fetch-dusib.ts",
+    "fetch:forecast": "tsx scripts/fetch-forecast.ts"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-amplify": "^3.1194.0",
+    "@aws-sdk/client-lambda": "^3.1194.0",
+    "@types/node": "^24.10.0",
+    "@types/ws": "^8.18.2",
+    "fflate": "^0.8.2",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  }
+}

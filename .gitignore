@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+dist/
+cdk.out/
+*.tsbuildinfo
+next-env.d.ts
+
+# test output
+coverage/
+
+# local and deploy-time files (never commit credentials or account outputs)
+.env
+.env.*
+!.env.example
+cdk-outputs.json
+demo-users.local.json
+packages/web/public/config.json
+.kk-local/
+
+# logs and OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
