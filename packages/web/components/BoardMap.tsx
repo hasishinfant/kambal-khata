@@ -14,7 +14,7 @@ export default function BoardMap({ shelters, points, labels }: { shelters: MapSh
           key={s.nsCode}
           center={[s.lat, s.lon]}
           radius={Math.max(4, Math.min(14, Math.sqrt(s.lastNightOcc ?? 0)))}
-          pathOptions={s.hasNeed ? { color: '#111111', weight: 2, fillColor: '#d8f23d', fillOpacity: 0.95 } : { color: '#8a8d91', weight: 1, fillColor: '#c8c8c8', fillOpacity: 0.35 }}
+          pathOptions={s.hasNeed ? { color: '#1c2b26', weight: 2, fillColor: '#8fbf9f', fillOpacity: 0.95 } : { color: '#8a8d91', weight: 1, fillColor: '#c8c8c8', fillOpacity: 0.35 }}
         >
           <Tooltip>
             <b>{s.name}</b> (NS {s.nsCode})
@@ -24,7 +24,7 @@ export default function BoardMap({ shelters, points, labels }: { shelters: MapSh
         </CircleMarker>
       ))}
       {points.map((p) => (
-        <CircleMarker key={p.pointId} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: '#ffffff', weight: 3, fillOpacity: 1, fillColor: '#111111' }}>
+        <CircleMarker key={p.pointId} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: '#ffffff', weight: 3, fillOpacity: 1, fillColor: '#1c2b26' }}>
           <Tooltip>
             <b>{p.name}</b>
             <br />

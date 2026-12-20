@@ -1,29 +1,29 @@
 /*
  * Kambal Khata: light, card-based, tactile.
- * Grey page, white rounded cards, one black "hero" card per screen, lime as a fill (never as text
- * on white), black pill actions, big light numerals. Light only: night-shelter volunteers use this
+ * Warm paper page, white rounded cards, one deep-pine "hero" card per screen, sage as a fill (never as
+ * text on white), pine pill actions, big light numerals. Light only: night-shelter volunteers use this
  * outdoors, and the ledger should read like paper.
  */
 
 :root {
-  --page: #ececec;
+  --page: #f2f0ea;
   --sheet: #ffffff;
-  --sunk: #f4f4f2; /* inset tiles inside a white card */
-  --ink: #111111;
-  --ink-2: #5f6368; /* 6.3:1 on white */
-  --ink-3: #8a8d91; /* decorative only */
-  --rule: #e4e4e1;
+  --sunk: #f6f5f0; /* inset tiles inside a white card */
+  --ink: #1c2b26;
+  --ink-2: #56625c; /* 6.4:1 on white */
+  --ink-3: #8b948f; /* decorative only */
+  --rule: #e6e4dc;
 
-  --lime: #d8f23d;
-  --lime-deep: #b9dc12;
-  --sun: #f7c948;
-  --glow: linear-gradient(120deg, #cdf03a 0%, #e9ea3f 55%, #f7c948 100%);
+  --lime: #cfe5d2;
+  --lime-deep: #8fbf9f;
+  --sun: #ecd9a0;
+  --glow: linear-gradient(120deg, #cfe5d2 0%, #dde9cd 55%, #efe0b0 100%);
 
   --cold: #1d5fbf;
   --cold-soft: #e6eefb;
   --leaf: #1f7a45;
   --leaf-soft: #e3f5e9;
-  --live: #22c55e;
+  --live: #3f9d6a;
   --wool: #9a6400;
   --wool-soft: #fdf1d3;
   --danger: #b42318;
@@ -357,7 +357,7 @@ a {
 }
 .sock.on::before {
   background: var(--live);
-  box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5);
+  box-shadow: 0 0 0 0 rgb(63 157 106 / 0.5);
   animation: beacon 2s ease-out infinite;
 }
 
@@ -1017,7 +1017,7 @@ a {
 .steps li.now::before {
   border: 0;
   background: var(--lime);
-  box-shadow: 0 0 0 0 rgb(216 242 61 / 0.6);
+  box-shadow: 0 0 0 0 rgb(143 191 159 / 0.6);
   animation: beacon-lime 1.8s ease-out infinite;
 }
 .ink .steps li {
@@ -1077,7 +1077,7 @@ a {
 }
 .trips .dot.on {
   background: var(--lime-deep);
-  box-shadow: 0 0 0 4px rgb(216 242 61 / 0.35);
+  box-shadow: 0 0 0 4px rgb(143 191 159 / 0.35);
 }
 .trips .what {
   flex: 1;
@@ -1092,7 +1092,7 @@ a {
 .sheet-back {
   position: fixed;
   inset: 0;
-  background: rgb(17 17 17 / 0.45);
+  background: rgb(28 43 38 / 0.45);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: flex-end;
@@ -1596,18 +1596,18 @@ textarea {
 }
 @keyframes beacon {
   70% {
-    box-shadow: 0 0 0 7px rgb(34 197 94 / 0);
+    box-shadow: 0 0 0 7px rgb(63 157 106 / 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(34 197 94 / 0);
+    box-shadow: 0 0 0 0 rgb(63 157 106 / 0);
   }
 }
 @keyframes beacon-lime {
   70% {
-    box-shadow: 0 0 0 9px rgb(216 242 61 / 0);
+    box-shadow: 0 0 0 9px rgb(143 191 159 / 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(216 242 61 / 0);
+    box-shadow: 0 0 0 0 rgb(143 191 159 / 0);
   }
 }
 @keyframes pulse {

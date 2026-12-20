@@ -109,7 +109,7 @@ function BoardScreen() {
             {d && <BoardMap shelters={d.map} points={d.points} labels={{ slept: t('slept here', 'सोए'), point: t('Collection point (demo)', 'कलेक्शन पॉइंट (डेमो)') }} />}
             <div className="legend">
               <span>
-                <i style={{ background: '#d8f23d', border: '2px solid #111' }} />
+                <i style={{ background: '#8fbf9f', border: '2px solid #1c2b26' }} />
                 {t('Needs posted tonight', 'आज रात ज़रूरत')}
               </span>
               <span>
