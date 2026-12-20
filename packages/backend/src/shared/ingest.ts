@@ -125,9 +125,13 @@ export async function resortBoard(store: Store, replanner: Replanner, now = new 
   for (const item of ITEMS) await replanner.refreshBundleUrgency(item, false, ctx);
 }
 
-/** Items that survive a demo reset: real shelters, ingest status and live connections. */
-const keepOnReset = (i: { PK: string; SK: string }) =>
-  (i.PK.startsWith('SHELTER#') && i.SK === 'META') || i.PK === 'SYS#ingest' || i.PK.startsWith('CONN#');
+/** Items that survive a demo reset: real shelters, ingest status, proof results, demo sign-ins and live connections. */
+export const keepOnReset = (i: { PK: string; SK: string }) =>
+  (i.PK.startsWith('SHELTER#') && i.SK === 'META') ||
+  i.PK === 'SYS#ingest' ||
+  i.PK.startsWith('SYS#proof') ||
+  i.PK === 'SYS#demo-users' ||
+  i.PK.startsWith('CONN#');
 
 /**
  * Replay mode (report §6.5): seeded collection points, stock, bundles and needs on the real

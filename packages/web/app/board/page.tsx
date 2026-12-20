@@ -42,7 +42,9 @@ function BoardScreen() {
     setAdminMsg(
       r.body.ok
         ? path === 'reset'
-          ? t('Demo night reset.', 'डेमो रात फिर से शुरू।')
+          ? r.body.queued
+            ? t('Reset started. The board refreshes in a few seconds.', 'रीसेट शुरू हुआ। बोर्ड कुछ सेकंड में ताज़ा होगा।')
+            : t('Demo night reset.', 'डेमो रात फिर से शुरू।')
           : t(`DUSIB: ${r.body.dusib?.ok ? 'updated' : `kept last good copy (${r.body.dusib?.error})`}. Forecast: ${r.body.forecast?.ok ? 'updated' : 'kept last values'}.`, `DUSIB: ${r.body.dusib?.ok ? 'अपडेट' : 'पिछली सही कॉपी रखी'}। मौसम: ${r.body.forecast?.ok ? 'अपडेट' : 'पिछले मान रखे'}।`)
         : t('Failed.', 'नहीं हुआ।'),
     );
@@ -53,11 +55,13 @@ function BoardScreen() {
     <>
       <div className="section-title">
         <h1>{t('Tonight in Delhi', 'आज रात दिल्ली')}</h1>
-        {cfg?.mode === 'local' && (
+        {cfg && (
           <span className="actions" style={{ marginTop: 0 }}>
-            <button className="btn small quiet" type="button" onClick={() => void admin('ingest')}>
-              {t('Fetch live DUSIB and forecast', 'DUSIB और मौसम ताज़ा लें')}
-            </button>
+            {cfg.mode === 'local' && (
+              <button className="btn small quiet" type="button" onClick={() => void admin('ingest')}>
+                {t('Fetch live DUSIB and forecast', 'DUSIB और मौसम ताज़ा लें')}
+              </button>
+            )}
             <button className="btn small quiet" type="button" onClick={() => void admin('reset')}>
               {t('Reset demo night', 'डेमो रात रीसेट')}
             </button>

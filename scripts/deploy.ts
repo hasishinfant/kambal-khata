@@ -1,10 +1,13 @@
 /**
  * npm run deploy [-- --stage prod] [--skip-infra] [--skip-web] [--skip-seed]
- *                [--bedrock-model <id>] [--alarm-email <address>]
+ *                [--bedrock-model <id>] [--alarm-email <address>] [--public-demo]
  *
  * 1. cdk deploy (packages/infra) and read the outputs.
  * 2. Seed: real DUSIB shelters, tonight's forecast, the replay night and the demo Cognito users.
  *    Passwords are generated in the Lambda and written only to demo-users.local.json (gitignored).
+ *    --public-demo also publishes those sign-ins inside config.json, so the deployed page offers
+ *    one-tap demo accounts. Anyone with the link can then sign in as every role, coordinator
+ *    included: use it for a demo stack only, never for one that holds real data.
  * 3. Write packages/web/public/config.json (gitignored), build the static export and publish it
  *    to Amplify Hosting as a manual deployment. config.json is deleted once the build has copied
  *    it into out/, so `npm run dev` stays in local mode afterwards.
@@ -106,9 +109,9 @@ function demoSignIns(fresh: { userId: string; name: string; role: string; nsCode
 }
 
 async function publishWeb(o: Outputs, seeded?: { userId: string; name: string; role: string; nsCode?: string; password: string }[]) {
-  // The sign-ins ride along in config.json, so the deployed page can offer one-click demo accounts.
+  // With --public-demo the sign-ins ride along in config.json, so the page can offer one-click demo accounts.
   const blurbs = Object.fromEntries(DEMO_USERS.map((u) => [u.userId, u.blurb]));
-  const config = buildWebConfig(stage, o as never, demoSignIns(seeded), blurbs);
+  const config = buildWebConfig(stage, o as never, flag('public-demo') ? demoSignIns(seeded) : [], blurbs);
   const publicDir = join(root, 'packages', 'web', 'public');
   const configFile = join(publicDir, 'config.json');
   mkdirSync(publicDir, { recursive: true });

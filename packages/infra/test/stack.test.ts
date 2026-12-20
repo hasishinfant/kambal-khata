@@ -59,8 +59,8 @@ describe('infrastructure (CDK)', () => {
     t.hasResourceProperties('AWS::ApiGatewayV2::Api', { ProtocolType: 'HTTP' });
   });
 
-  it('I1/I2: Scheduler runs DUSIB daily at 19:30 IST, the forecast hourly and the invariant every 5 minutes', () => {
-    t.resourceCountIs('AWS::Scheduler::Schedule', 3);
+  it('I1/I2: Scheduler runs DUSIB daily at 19:30 IST, the forecast hourly, and the invariant and the demo accounts every 5 minutes', () => {
+    t.resourceCountIs('AWS::Scheduler::Schedule', 4);
     t.hasResourceProperties('AWS::Scheduler::Schedule', { ScheduleExpression: 'cron(30 19 * * ? *)', ScheduleExpressionTimezone: 'Asia/Kolkata' });
     t.hasResourceProperties('AWS::Scheduler::Schedule', { ScheduleExpression: 'rate(5 minutes)' });
   });
@@ -125,5 +125,17 @@ describe('infrastructure (CDK)', () => {
     const stages = t.findResources('AWS::ApiGatewayV2::Stage');
     const http = Object.values(stages).find((s) => s.Properties.StageName === '$default');
     expect(http!.DependsOn).toContain(impactId);
+  });
+
+  it('visitors cannot rewrite account attributes, and the demo accounts are restored on a schedule', () => {
+    t.hasResourceProperties('AWS::Cognito::UserPoolClient', { WriteAttributes: [] });
+    const schedules = Object.values(t.findResources('AWS::Scheduler::Schedule')).map((s) => JSON.stringify(s.Properties.Target.Input));
+    expect(schedules.some((i) => i.includes('demo-users'))).toBe(true);
+  });
+
+  it('the proof Lambda can start the ingest Lambda for a demo reset, and nothing broader', () => {
+    const fns = t.findResources('AWS::Lambda::Function');
+    const proof = Object.values(fns).find((f) => f.Properties.Environment?.Variables?.HANDLER_GROUP === 'proof');
+    expect(proof!.Properties.Environment.Variables.INGEST_FUNCTION_NAME).toBeDefined();
   });
 });

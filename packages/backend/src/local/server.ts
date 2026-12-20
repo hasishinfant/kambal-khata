@@ -27,6 +27,8 @@ const repoRoot = resolve(here, '../../../..');
 
 export interface LocalOptions {
   port?: number;
+  /** Interface to listen on; default 127.0.0.1. */
+  host?: string;
   dataDir?: string;
   /** Skip the live DUSIB / Open-Meteo refresh (tests, no network). */
   offline?: boolean;
@@ -126,8 +128,16 @@ export async function createLocalServer(opts: LocalOptions = {}) {
     mode: 'local',
     startProof: async (test, actor, o) => {
       const queued = await markQueued(store, test, actor.userId);
+      if (!queued) return null; // someone else just started it
       void runAndRecord({ store, service: testService, longService: longTestService }, test, hub, o);
       return queued;
+    },
+    resetDemo: async () => {
+      leases.stopAll();
+      store.clear();
+      await boot();
+      await hub.broadcast({ type: 'changed', reset: true });
+      return {};
     },
   };
 
@@ -197,14 +207,6 @@ export async function createLocalServer(opts: LocalOptions = {}) {
       if (path === '/api/dev/metrics' && req.method === 'GET') {
         return send(res, 200, { ok: true, metrics: { counts: metrics.counts, latest: metrics.latest }, leasesActive: leases.active(), sockets: hub.count(), transactions: store.transactions });
       }
-      if (path === '/api/admin/reset' && req.method === 'POST') {
-        if (!actor?.roles.includes('coordinator')) return send(res, 403, { ok: false, code: 'FORBIDDEN' });
-        leases.stopAll();
-        store.clear();
-        await boot();
-        await hub.broadcast({ type: 'changed', reset: true });
-        return send(res, 200, { ok: true, reset: true });
-      }
       if (path === '/api/admin/ingest' && req.method === 'POST') {
         if (!actor?.roles.includes('coordinator')) return send(res, 403, { ok: false, code: 'FORBIDDEN' });
         return send(res, 200, { ok: true, ...(await refreshLive()) });
@@ -248,12 +250,14 @@ export async function createLocalServer(opts: LocalOptions = {}) {
 
   // KK_API_PORT, not PORT: PORT belongs to the web dev server when both run together.
   const port = opts.port ?? Number(process.env.KK_API_PORT ?? 4000);
-  await new Promise<void>((r) => server.listen(port, r));
+  // Localhost only: dev tokens are unsigned. KK_API_HOST=0.0.0.0 opens it to a phone on the same Wi-Fi.
+  const host = opts.host ?? process.env.KK_API_HOST ?? '127.0.0.1';
+  await new Promise<void>((r) => server.listen(port, host, r));
   const address = server.address();
   const actualPort = typeof address === 'object' && address ? address.port : port;
 
   return {
-    url: `http://localhost:${actualPort}`,
+    url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
     store,
     hub,

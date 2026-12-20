@@ -45,7 +45,9 @@ export interface ApiDeps {
   /** Optional model-backed reading of desk text (Bedrock). Proposes only; never writes. */
   proposeNeeds?: (text: string) => Promise<ParseResult | null>;
   /** Queue an evaluation test (local: in-process; AWS: async Lambda invoke). */
-  startProof: (test: ProofTest, actor: Actor, opts: { n?: number }) => Promise<ProofStatus>;
+  startProof: (test: ProofTest, actor: Actor, opts: { n?: number }) => Promise<ProofStatus | null>;
+  /** Wipe tonight's demo state and seed it again (coordinators; the live demo needs a way back). */
+  resetDemo?: () => Promise<Record<string, unknown>>;
   /** Only serve the routes of one Lambda (AWS); all routes when undefined (local). */
   group?: HandlerGroup;
 }
@@ -191,7 +193,13 @@ on('POST', '/proof/{test}', ['coordinator'], 'proof', async (req, p, d) => {
   if (cur.status === 'running' || cur.status === 'queued') return ok({ ok: true, proof: cur, already: true });
   const n = Number(body(req).n);
   const opts = p.test === 'E1' && (n === 50 || n === 200) ? { n } : {};
-  return ok({ ok: true, proof: await d.startProof(p.test, req.actor, opts) });
+  const started = await d.startProof(p.test, req.actor, opts);
+  return started ? ok({ ok: true, proof: started }) : ok({ ok: true, proof: await readProof(d.store, p.test), already: true }); // lost a race with another click
+});
+
+on('POST', '/admin/reset', ['coordinator'], 'proof', async (_req, _p, d) => {
+  if (!d.resetDemo) return { status: 404, body: { ok: false, code: 'NOT_FOUND', message: MSG.notFound('Route') } };
+  return ok({ ok: true, reset: true, ...(await d.resetDemo()) });
 });
 
 on('POST', '/replay/policy', ['coordinator'], 'proof', async (_req, _p, d) => {

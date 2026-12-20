@@ -38,6 +38,7 @@ function build() {
     proposeNeeds: modelId ? bedrockProposer(modelId) : undefined,
     startProof: async (test, actor, opts) => {
       const queued = await markQueued(store, test, actor.userId);
+      if (!queued) return null; // someone else just started it
       await lambda.send(
         new InvokeCommand({
           FunctionName: env('PROOF_FUNCTION_NAME', process.env.AWS_LAMBDA_FUNCTION_NAME),
@@ -46,6 +47,14 @@ function build() {
         }),
       );
       return queued;
+    },
+    // Asynchronous: wiping and re-seeding takes longer than the API's 30 s limit. The board
+    // refreshes itself over the WebSocket as the new data lands.
+    resetDemo: async () => {
+      await lambda.send(
+        new InvokeCommand({ FunctionName: env('INGEST_FUNCTION_NAME'), InvocationType: 'Event', Payload: new TextEncoder().encode(JSON.stringify({ action: 'reset' })) }),
+      );
+      return { queued: true };
     },
   });
 

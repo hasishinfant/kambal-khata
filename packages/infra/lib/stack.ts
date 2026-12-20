@@ -82,6 +82,8 @@ export class KambalKhataStack extends Stack {
     });
     const client = pool.addClient('Web', {
       authFlows: { userPassword: true },
+      // Nobody can rename an account or change its shelter code through Cognito's own API.
+      writeAttributes: new cognito.ClientAttributes(),
       generateSecret: false,
       preventUserExistenceErrors: true,
       idTokenValidity: Duration.hours(1),
@@ -166,6 +168,10 @@ export class KambalKhataStack extends Stack {
       memorySize: 1024,
       timeout: Duration.minutes(5),
     });
+
+    // The board's reset button: the proof Lambda starts the ingest Lambda's `reset` action.
+    proof.addEnvironment('INGEST_FUNCTION_NAME', ingest.functionName);
+    ingest.grantInvoke(proof);
 
     const writers = [lease, commands, needs, proof, replanner, ingest];
     for (const f of writers) {
@@ -293,6 +299,7 @@ export class KambalKhataStack extends Stack {
       ['/shelters/{ns}/needs', HttpMethod.PUT, needs],
       ['/proof/{test}', HttpMethod.POST, proof],
       ['/replay/policy', HttpMethod.POST, proof],
+      ['/admin/reset', HttpMethod.POST, proof],
     ];
     for (const [path, method, f] of secured) http.addRoutes({ path, methods: [method], integration: via(f), authorizer });
     // Cap what an anonymous visitor can cost: a modest ceiling everywhere, a tighter one on the public route.
@@ -308,6 +315,8 @@ export class KambalKhataStack extends Stack {
       ['DusibDaily', ScheduleExpression.cron({ minute: '30', hour: '19', timeZone: ist }), { action: 'dusib' }],
       ['ForecastHourly', ScheduleExpression.cron({ minute: '5', timeZone: ist }), { action: 'forecast' }],
       ['InvariantEvery5Min', ScheduleExpression.rate(Duration.minutes(5)), { action: 'invariant' }],
+      // Puts the public demo accounts back if a visitor changed or deleted the one they used.
+      ['DemoUsersEvery5Min', ScheduleExpression.rate(Duration.minutes(5)), { action: 'demo-users' }],
     ];
     for (const [id, schedule, input] of scheduled) {
       new Schedule(this, id, {

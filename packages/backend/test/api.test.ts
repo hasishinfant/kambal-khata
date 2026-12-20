@@ -157,7 +157,9 @@ describe('public impact (no sign-in)', () => {
     expect(r.status).toBe(200);
     expect(r.body.ok).toBe(true);
     expect(r.body.impact.units.asked).toBeGreaterThan(0);
-    expect(r.body.impact.units.open + r.body.impact.units.onTheWay + r.body.impact.units.delivered).toBe(r.body.impact.units.asked);
+    const u = r.body.impact.units; // a desk can cut a need below what is already on the way, so these need not add up to asked
+    expect(u.open).toBeLessThanOrEqual(u.asked);
+    expect(u.asked - u.open).toBeLessThanOrEqual(u.delivered + u.onTheWay);
     expect(JSON.stringify(r.body)).not.toMatch(/Ritu|Aman|vol-|runId|authorization/i);
   });
 
@@ -182,5 +184,32 @@ describe('public impact (no sign-in)', () => {
     const d = board.bundles[0].destinations[0];
     expect(d).toMatchObject({ needLeft: expect.any(Number), needAsked: expect.any(Number), capacity: expect.any(Number) });
     expect(d.needAsked).toBeGreaterThanOrEqual(d.needLeft);
+  });
+});
+
+describe('demo reset and local-only exposure', () => {
+  it('lets a coordinator reset the demo night through the shared router, and nobody else', async () => {
+    expect((await api('POST', '/admin/reset', tok.ritu, {})).status).toBe(403);
+    expect((await api('POST', '/admin/reset', tok.sunita, {})).status).toBe(403);
+    expect((await api('POST', '/admin/reset')).status).toBe(401);
+    const b = (await api('GET', '/board', tok.ritu)).body.bundles[0];
+    await api('POST', `/bundles/${b.bundleId}/claim`, tok.ritu, { nsCode: b.destinations[0].nsCode, idempotencyKey: newKey() });
+    expect((await api('GET', '/public/impact')).body.impact.units.onTheWay).toBeGreaterThan(0);
+    const r = await api('POST', '/admin/reset', tok.neha, {});
+    expect(r.status).toBe(200);
+    expect(r.body.reset).toBe(true);
+    expect((await api('GET', '/public/impact')).body.impact.units.onTheWay).toBe(0);
+    expect((await api('GET', '/invariant', tok.neha)).body.invariant.drift).toBe(0);
+  });
+
+  it('listens on 127.0.0.1 only unless asked, so tokens that anyone can forge stay off the Wi-Fi', async () => {
+    expect(srv.url).toContain('127.0.0.1');
+    const local = await createLocalServer({ port: 0, offline: true, quiet: true });
+    try {
+      const addr = (local as any).url as string;
+      expect(addr).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    } finally {
+      await local.close();
+    }
   });
 });
