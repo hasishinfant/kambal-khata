@@ -4,6 +4,8 @@ export interface AppConfig {
   apiUrl: string;
   wsUrl: string;
   cognito?: { region: string; userPoolId: string; clientId: string };
+  /** Demo accounts the deploy script publishes so a visitor can sign in with one tap. */
+  demoUsers?: { userId: string; name: string; role: 'volunteer' | 'desk' | 'coordinator'; nsCode?: string; blurb: string; password: string }[];
 }
 
 let pending: Promise<AppConfig> | null = null;

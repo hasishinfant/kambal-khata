@@ -4,6 +4,7 @@ import type { Role } from '@kk/core';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ArrowRight } from '../components/Icons';
+import { ImpactPanel } from '../components/Impact';
 import { initial, LangToggle, Mark, ReplayBanner, useSession } from '../components/Shell';
 import { type DemoUser, demoUsers, homeFor, signInCognito, signInLocal } from '../lib/auth';
 import { type AppConfig, loadConfig } from '../lib/config';
@@ -15,6 +16,40 @@ const ROLE_TEXT: Record<Role, { en: string; hi: string }> = {
   coordinator: { en: 'Points and coordinators', hi: 'पॉइंट और कोऑर्डिनेटर' },
 };
 
+function PeoplePicker({ users, onPick, busyId }: { users: DemoUser[] | null; onPick: (u: DemoUser) => void; busyId?: string | null }) {
+  const { t } = useLang();
+  return (
+    <>
+      {(['volunteer', 'desk', 'coordinator'] as Role[]).map((role) => (
+              <div key={role} style={{ marginBottom: '1rem' }}>
+                <h3>{t(ROLE_TEXT[role].en, ROLE_TEXT[role].hi)}</h3>
+                <div className="people">
+                  {users
+                    ?.filter((u) => u.role === role)
+                    .map((u) => (
+                      <button
+                        key={u.userId}
+                        type="button"
+                        onClick={() => onPick(u)}
+                        disabled={busyId != null}
+                        aria-busy={busyId === u.userId}
+                      >
+                        <span className="avatar" aria-hidden>
+                          {initial(u.name)}
+                        </span>
+                        <span>
+                          <b>{u.name}</b>
+                          <span className="muted">{u.blurb}</span>
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            ))}
+    </>
+  );
+}
+
 export default function Start() {
   const { t } = useLang();
   const router = useRouter();
@@ -23,6 +58,7 @@ export default function Start() {
   const [users, setUsers] = useState<DemoUser[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
@@ -36,18 +72,24 @@ export default function Start() {
     });
   }, []);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function signInAs(user: string, pass: string) {
     setBusy(true);
+    setBusyId(user);
     setError(null);
     try {
-      const s = await signInCognito(username.trim(), password);
+      const s = await signInCognito(user.trim(), pass);
       router.push(homeFor(s.actor));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+      setBusyId(null);
     }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void signInAs(username, password);
   }
 
   return (
@@ -87,31 +129,46 @@ export default function Start() {
           )}
         </section>
 
+        <ImpactPanel />
+
         {cfg?.mode === 'aws' && (
           <section className="card">
-            <h2>{t('Sign in', 'साइन इन')}</h2>
-            <form onSubmit={submit}>
-              <label className="field" htmlFor="u">
-                {t('Username', 'यूज़रनेम')}
-              </label>
-              <input id="u" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
-              <label className="field" htmlFor="p" style={{ marginTop: '0.75rem' }}>
-                {t('Password', 'पासवर्ड')}
-              </label>
-              <input id="p" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              {error && <p className="notice lost">{error}</p>}
-              <div className="actions">
-                <button className="btn block" disabled={busy}>
-                  {busy ? t('Signing in…', 'साइन इन हो रहा है…') : t('Sign in', 'साइन इन')}
-                </button>
-              </div>
-              <p className="source">
-                {t(
-                  'Demo accounts: vol-ritu, vol-aman, desk-sunita, point-imran, coord-neha. Passwords are in demo-users.local.json, written by the deploy script.',
-                  'डेमो खाते: vol-ritu, vol-aman, desk-sunita, point-imran, coord-neha। पासवर्ड deploy स्क्रिप्ट की बनाई demo-users.local.json में हैं।',
-                )}
-              </p>
-            </form>
+            <h2>{t('Who are you tonight?', 'आज रात आप कौन हैं?')}</h2>
+            {cfg.demoUsers?.length ? (
+              <>
+                <PeoplePicker
+                  users={cfg.demoUsers.map((u) => ({ ...u, token: '' }))}
+                  busyId={busyId}
+                  onPick={(u) => void signInAs(u.userId, cfg.demoUsers!.find((d) => d.userId === u.userId)!.password)}
+                />
+                {error && <p className="notice lost">{error}</p>}
+                <p className="source">
+                  {t(
+                    'Demo accounts on a demo pool: sign-ins are public on purpose so anyone can try every role. Real shelters, occupancy and forecast; stock, needs and volunteers are demo data.',
+                    'डेमो पूल के डेमो खाते: साइन इन जान-बूझकर सार्वजनिक हैं ताकि कोई भी हर भूमिका आज़मा सके। शेल्टर, हाज़िरी और मौसम असली; स्टॉक, ज़रूरत और वॉलंटियर डेमो डेटा हैं।',
+                  )}
+                </p>
+              </>
+            ) : null}
+            <details open={!cfg.demoUsers?.length}>
+              <summary>{t('Sign in with your own account', 'अपने खाते से साइन इन करें')}</summary>
+              <form onSubmit={submit}>
+                <label className="field" htmlFor="u">
+                  {t('Username', 'यूज़रनेम')}
+                </label>
+                <input id="u" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+                <label className="field" htmlFor="p" style={{ marginTop: '0.75rem' }}>
+                  {t('Password', 'पासवर्ड')}
+                </label>
+                <input id="p" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                {!cfg.demoUsers?.length && error && <p className="notice lost">{error}</p>}
+                <div className="actions">
+                  <button className="btn block" disabled={busy}>
+                    {busy ? t('Signing in…', 'साइन इन हो रहा है…') : t('Sign in', 'साइन इन')}
+                  </button>
+                </div>
+              </form>
+            </details>
           </section>
         )}
 
@@ -123,33 +180,7 @@ export default function Start() {
                 {t('The local API is not answering on port 4000. Start everything with npm run dev.', 'लोकल API पोर्ट 4000 पर जवाब नहीं दे रहा। npm run dev से सब शुरू करें।')}
               </p>
             )}
-            {(['volunteer', 'desk', 'coordinator'] as Role[]).map((role) => (
-              <div key={role} style={{ marginBottom: '1rem' }}>
-                <h3>{t(ROLE_TEXT[role].en, ROLE_TEXT[role].hi)}</h3>
-                <div className="people">
-                  {users
-                    ?.filter((u) => u.role === role)
-                    .map((u) => (
-                      <button
-                        key={u.userId}
-                        type="button"
-                        onClick={() => {
-                          const s = signInLocal(u);
-                          router.push(homeFor(s.actor));
-                        }}
-                      >
-                        <span className="avatar" aria-hidden>
-                          {initial(u.name)}
-                        </span>
-                        <span>
-                          <b>{u.name}</b>
-                          <span className="muted">{u.blurb}</span>
-                        </span>
-                      </button>
-                    ))}
-                </div>
-              </div>
-            ))}
+            <PeoplePicker users={users} onPick={(u) => router.push(homeFor(signInLocal(u).actor))} />
             <p className="source">{t('Local mode: no passwords. The deployed app signs in through Cognito.', 'लोकल मोड: पासवर्ड नहीं। डिप्लॉय किया ऐप Cognito से साइन इन करता है।')}</p>
           </section>
         )}

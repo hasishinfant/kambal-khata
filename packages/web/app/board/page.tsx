@@ -4,6 +4,7 @@ import { type BoardView, type Item, ITEMS, type LedgerEvent, type PolicyComparis
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { Bolt, Package, Route, Snow } from '../../components/Icons';
+import { ImpactPanel } from '../../components/Impact';
 import { DriftBadge, Shell, Source } from '../../components/Shell';
 import { api } from '../../lib/api';
 import { type AppConfig, loadConfig } from '../../lib/config';
@@ -97,6 +98,8 @@ function BoardScreen() {
         </section>
       </div>
 
+      <ImpactPanel />
+
       <div className="board">
         <div>
           <Shelters board={d} />
@@ -117,7 +120,7 @@ function BoardScreen() {
                 {t('No need posted', 'ज़रूरत नहीं')}
               </span>
               <span>
-                <i style={{ background: '#111' }} />
+                <i style={{ background: '#1c2b26' }} />
                 {t('Collection point', 'कलेक्शन पॉइंट')}
               </span>
             </div>

@@ -34,6 +34,19 @@ function Items({ items }: { items: ItemQty }) {
 
 const pct = (n: number | null | undefined, of: number) => Math.max(0, Math.min(100, ((n ?? 0) / Math.max(1, of)) * 100));
 
+/** The ranking, spelled out: what makes this shelter the right place for this bundle. */
+function WhyHere({ d }: { d: Destination }) {
+  const { t } = useLang();
+  const hours = d.coldestHour ? Math.max(0, (Date.parse(d.coldestHour) - Date.now()) / 3_600_000) : null;
+  return (
+    <ul className="why" aria-label={t('Why this shelter', 'यही शेल्टर क्यों')}>
+      <li>{t(`Needs ${d.needLeft} of ${d.needAsked} asked`, `${d.needAsked} में से ${d.needLeft} चाहिए`)}</li>
+      {d.lastNightOcc != null && d.capacity > 0 && <li>{t(`${Math.round((d.lastNightOcc / d.capacity) * 100)}% full last night`, `पिछली रात ${Math.round((d.lastNightOcc / d.capacity) * 100)}% भरा`)}</li>}
+      {hours != null && <li>{hours < 1 ? t('Coldest hour is now', 'सबसे ठंडा समय अभी') : t(`Coldest hour in ${Math.round(hours)} h`, `सबसे ठंडा समय ${Math.round(hours)} घंटे में`)}</li>}
+    </ul>
+  );
+}
+
 /** The two tiles every destination gets: how cold tonight, how full last night. */
 function ShelterTiles({ tMin, coldestHour, shelter, hero }: { tMin: number | null | undefined; coldestHour: string | null | undefined; shelter: ShelterRow | undefined; hero: boolean }) {
   const { t, lang } = useLang();
@@ -264,6 +277,7 @@ function BundleItem({ rank, bundle, onClaim, busy, shelters }: { rank: number; b
         </dd>
       </dl>
       <ShelterTiles tMin={chosen.tMinTonight} coldestHour={chosen.coldestHour} shelter={s} hero={hero} />
+      <WhyHere d={chosen} />
       {bundle.destinations.length > 1 && (
         <fieldset className="dest-choice">
           <legend>{t('Or take it to', 'या यहाँ ले जाएँ')}</legend>
