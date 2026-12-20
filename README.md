@@ -53,6 +53,59 @@ coming), **Collection point** (record donations, hand over bundles) and **Coordi
 <tr><td colspan="2" align="center" valign="top"><img src="docs/screenshots/09-board.jpg" alt="Coordinator board" width="360"><br><sub><b>9.</b> Coordinator board: live impact, ranked shelters, map</sub></td><td colspan="2" align="center" valign="top"><img src="docs/screenshots/10-proof.jpg" alt="Proof tests on AWS" width="360"><br><sub><b>10.</b> Live proof tests E1–E6 passing on AWS</sub></td></tr>
 </table>
 
+## What is new here
+
+* **A claim is one atomic database write, not a form.** Most donation tools are a list that
+  people edit. Here the stock, the shelter's need and the ledger line change together in one
+  DynamoDB transaction, so two volunteers tapping the same bundle can never both win. 200 taps
+  at once give 1 winner.
+* **Allocation by cold, not by who asked first.** Bundles are ranked by tonight's minimum
+  temperature at each shelter, last night's occupancy, how soon the coldest hour arrives and how
+  much is still missing. On scarce nights this meets 85.7% of urgent need against 53.6% for first
+  come, first served (E7).
+* **The plan changes while the volunteer is driving.** A need change in the database reaches the
+  re-planner through DynamoDB Streams, and the volunteer is offered the next shelter that still
+  needs it, in a median of 252 ms (E6).
+* **The books audit themselves.** The balance is recomputed from the ledger after every stream
+  batch and every 5 minutes, published as a metric and alarmed. Drift has stayed at 0.
+* **Written the way shelters talk.** A desk types "ab sirf 5 kambal chahiye" and confirms a
+  table; nothing is saved from a guess.
+* **A public, no-sign-in "Tonight, live" panel** shows how much of the gap is closed, how many
+  people are covered, and the coldest shelter still waiting. It carries counts and place names
+  only, never a person.
+
+## Stack
+
+| Layer | What we used |
+|---|---|
+| Language | TypeScript 5.9 (strict) everywhere, on Node 24 |
+| Web app | Next.js 16 (static export), React 19, Leaflet map, Hindi and English |
+| Domain core | One package with no AWS code: ledger service, store port, in-memory store, urgency, parser, re-planner, proof tests |
+| Backend | AWS Lambda (arm64), one shared router used by the Lambdas and the local server |
+| Data | DynamoDB single table, DynamoDB Streams |
+| Infrastructure | AWS CDK (one stack, the deploy is one command) |
+| Tests | Vitest 5, a real-DynamoDB integration suite, a 25-check live smoke script, GitHub Actions CI |
+| Data sources | DUSIB occupancy report, Open-Meteo forecast, OpenStreetMap tiles |
+
+## How strong it is
+
+There is no machine-learning model in the decision path. Allocation is a published formula and
+the guarantees come from the database, so they can be measured, and are:
+
+| Property | Measured |
+|---|---|
+| Double claims in 200 simultaneous taps on one bundle | 0 (1 winner, 199 told who else is free) |
+| Ledger drift after 500 mixed operations | 0, checked after every batch |
+| Same request replayed 5 times | 1 ledger event |
+| Lease expiry, late pickup | Released after 60.4 s on a 60 s lease, late pickup refused |
+| Re-route offer latency, 30 need cuts | p50 252 ms, p95 341 ms, max 583 ms |
+| Tests | 104 unit tests, 0 failed; 4 of 4 integration tests on real DynamoDB; 25 of 25 live smoke checks |
+| Public routes | One, read-only, throttled; every other route needs a Cognito token and the right role |
+| Account safety | Visitors cannot rename an account or change a shelter code; demo accounts are restored every 5 minutes |
+
+Bedrock can give a second reading of a desk's note, but it is switched off in the live demo and a
+person always confirms.
+
 ## Test cases solved
 
 Seven evaluation tests, run against the deployed AWS stack (DynamoDB, Step Functions, Lambda in
@@ -70,6 +123,34 @@ Seven evaluation tests, run against the deployed AWS stack (DynamoDB, Step Funct
 
 E1–E4 also run as integration tests against a real DynamoDB table (`npm run test:it`, 4 of 4
 pass), and the full unit suite (104 tests) runs on every push in CI.
+
+### Test results
+
+Run with `npm test` (last run: 11 files, 104 tests).
+
+| Suite | What it covers | Tests | Passed | Failed |
+|---|---|---:|---:|---:|
+| `core/ledger` | Claim, pickup, delivery, release, lease timeout, re-route, donation limits, E1–E7 on the in-memory store | 25 | 25 | 0 |
+| `core/pure` | Hinglish and Devanagari note parser, urgency score, need arithmetic, ledger invariant, date and forecast helpers | 19 | 19 | 0 |
+| `core/impact` | The public "Tonight, live" numbers, "why this shelter" lines, no personal data | 8 | 8 | 0 |
+| `core/dusib` | DUSIB report parser, contact details dropped, format-change refusal | 4 | 4 | 0 |
+| `core/replanner-throttle` | Full ledger check runs at most every 30 s on a real table | 3 | 3 | 0 |
+| `backend/api` | The same router the Lambdas use: roles, E1 over HTTP, WebSocket re-route push, public route, reset | 14 | 14 | 0 |
+| `backend/dynamo-store` | Operations compiled to `TransactWriteItems`, cancellation reasons, idempotency mismatch, record expiry | 8 | 8 | 0 |
+| `backend/proof-queue` | Two simultaneous clicks start a proof test only once | 3 | 3 | 0 |
+| `backend/reset` | What a demo reset keeps and what it wipes | 3 | 3 | 0 |
+| `infra/stack` | CDK template: table, Cognito, Step Functions, Streams filters, WebSocket, schedules, alarm, headers, CSP, throttling | 14 | 14 | 0 |
+| `infra/web-config` | The config the deploy script writes for the web app | 3 | 3 | 0 |
+| **Total** | | **104** | **104** | **0** |
+
+Also run, outside the unit suite:
+
+| Check | Where | Result |
+|---|---|---|
+| Integration tests E1–E4 (`npm run test:it`) | Real DynamoDB table | 4 passed, 0 failed |
+| Live proof tests E1–E6 | Deployed AWS stack | 6 passed, 0 failed |
+| E7 simulation | Real shelters and forecast | Urgency beats first come, first served on every scarce setting |
+| Live smoke (`npm run smoke`) | Deployed site | 25 passed, 0 failed |
 
 **E7, urgency vs first come, first served.** A replay of the night on the real shelters and
 forecast, with the same stock. With 6 volunteers from 19:00 there is time for everything and the
