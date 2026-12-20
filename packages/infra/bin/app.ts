@@ -10,7 +10,7 @@ const stack = new KambalKhataStack(app, `KambalKhata-${stage}`, {
   stage,
   bedrockModelId: bedrockModelId || undefined,
   alarmEmail: alarmEmail || undefined,
-  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION ?? 'ap-southeast-2' },
+  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION ?? 'eu-north-1' },
   description: 'Kambal Khata: append-only custody ledger for winter donations to Delhi night shelters',
 });
 Tags.of(stack).add('project', 'kambal-khata');
