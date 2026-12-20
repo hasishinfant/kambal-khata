@@ -126,8 +126,8 @@ export async function resortBoard(store: Store, replanner: Replanner, now = new 
 }
 
 /** Items that survive a demo reset: real shelters, ingest status, proof results, demo sign-ins and live connections. */
-export const keepOnReset = (i: { PK: string; SK: string }) =>
-  (i.PK.startsWith('SHELTER#') && i.SK === 'META') ||
+export const keepOnReset = (i: { PK: string; SK: string; test?: boolean }) =>
+  (i.PK.startsWith('SHELTER#') && i.SK === 'META' && i.test !== true) || // a proof test's own shelter is scratch data
   i.PK === 'SYS#ingest' ||
   i.PK.startsWith('SYS#proof') ||
   i.PK === 'SYS#demo-users' ||
@@ -140,7 +140,7 @@ export const keepOnReset = (i: { PK: string; SK: string }) =>
 export async function seedDemo(store: Store, opts: { reset?: boolean; now?: Date } = {}): Promise<{ seeded: boolean; items: number; deleted: number }> {
   let deleted = 0;
   if (opts.reset) {
-    const doomed = (await store.scanAll<{ PK: string; SK: string }>()).filter((i) => !keepOnReset(i));
+    const doomed = (await store.scanAll<{ PK: string; SK: string; test?: boolean }>()).filter((i) => !keepOnReset(i));
     const q = [...doomed];
     const del = async () => {
       for (let i = q.shift(); i; i = q.shift()) await store.delete({ PK: i.PK, SK: i.SK });
