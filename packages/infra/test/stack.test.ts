@@ -128,7 +128,9 @@ describe('infrastructure (CDK)', () => {
   });
 
   it('visitors cannot rewrite account attributes, and the demo accounts are restored on a schedule', () => {
-    t.hasResourceProperties('AWS::Cognito::UserPoolClient', { WriteAttributes: [] });
+    const [client] = Object.values(t.findResources('AWS::Cognito::UserPoolClient'));
+    // An empty list means "everything" to Cognito, so it must name a harmless attribute, never name or the shelter code.
+    expect(client!.Properties.WriteAttributes).toEqual(['locale']);
     const schedules = Object.values(t.findResources('AWS::Scheduler::Schedule')).map((s) => JSON.stringify(s.Properties.Target.Input));
     expect(schedules.some((i) => i.includes('demo-users'))).toBe(true);
   });

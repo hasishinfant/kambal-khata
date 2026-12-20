@@ -82,8 +82,10 @@ export class KambalKhataStack extends Stack {
     });
     const client = pool.addClient('Web', {
       authFlows: { userPassword: true },
-      // Nobody can rename an account or change its shelter code through Cognito's own API.
-      writeAttributes: new cognito.ClientAttributes(),
+      // Visitors can change only their language setting through Cognito's own API, never their name
+      // or shelter code (the shelter code decides which shelter a desk may edit). An empty list
+      // does not do this: Cognito then allows every attribute. Admin calls are not limited by it.
+      writeAttributes: new cognito.ClientAttributes().withStandardAttributes({ locale: true }),
       generateSecret: false,
       preventUserExistenceErrors: true,
       idTokenValidity: Duration.hours(1),
