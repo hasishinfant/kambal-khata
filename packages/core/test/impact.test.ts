@@ -42,20 +42,38 @@ describe('tonight\'s impact', () => {
     expect(delivered.units.open).toBe(claimed.units.open);
   });
 
-  it('counts a shelter as met only when nothing is open there, and its headcount with it', async () => {
+  it('counts a shelter as covered only once everything it asked for is delivered', async () => {
     const { store, queries, service } = await world();
-    // Shrink the Fatehpuri desk to what is already claimed, so every open unit there disappears.
     const c = await service.claim(ritu, { bundleId: 'B1', nsCode: '011', idempotencyKey: newKey() });
     if (!c.ok) throw new Error(c.code);
-    const need = await service.updateNeeds(sunita, '011', { blanket: 10, jacket: 0 });
-    expect(need.ok).toBe(true);
-    const ctx = await loadContext(store, new Date());
-    const impact = computeImpact(ctx);
-    const left = ctx.needs.filter((n) => n.nsCode === '011').reduce((a, n) => a + n.remaining, 0);
-    expect(left).toBe(0);
-    expect(impact.shelters.met).toBe(1);
-    expect(impact.people.atMetShelters).toBe(ctx.shelters.get('011')!.lastNightOcc);
-    expect(impact.shelters.met + impact.shelters.open).toBe(impact.shelters.withNeeds);
+    expect((await service.updateNeeds(sunita, '011', { blanket: 10, jacket: 0 })).ok).toBe(true);
+
+    // Everything the shelter asked for is claimed, but nothing is delivered: a claim can still lapse.
+    const claimed = await queries.impact();
+    const ctx1 = await loadContext(store, new Date());
+    expect(ctx1.needs.filter((n) => n.nsCode === '011').reduce((a, n) => a + n.remaining, 0)).toBe(0);
+    expect(claimed.shelters.met).toBe(0);
+    expect(claimed.people.atMetShelters).toBe(0);
+    expect(claimed.biggestGaps.map((g) => g.nsCode)).not.toContain('011'); // in progress, not a gap
+
+    await service.pickup(ritu, c.run.runId);
+    await service.deliver(ritu, c.run.runId, { expectedShelter: '011' });
+    const done = await queries.impact();
+    const ctx2 = await loadContext(store, new Date());
+    expect(done.shelters.met).toBe(1);
+    expect(done.people.atMetShelters).toBe(ctx2.shelters.get('011')!.lastNightOcc);
+    expect(done.shelters.met + done.shelters.open).toBe(done.shelters.withNeeds);
+  });
+
+  it('puts the people back as uncovered when a claim lapses', async () => {
+    const { queries, service } = await world();
+    const c = await service.claim(ritu, { bundleId: 'B1', nsCode: '011', idempotencyKey: newKey() });
+    if (!c.ok) throw new Error(c.code);
+    await service.updateNeeds(sunita, '011', { blanket: 10, jacket: 0 });
+    await service.release(ritu, c.run.runId);
+    const after = await queries.impact();
+    expect(after.shelters.met).toBe(0);
+    expect(after.people.atMetShelters).toBe(0);
   });
 
   it('names the coldest shelter that still has an open need and ranks the biggest gaps', async () => {
