@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ArnFormat, CfnOutput, Duration, RemovalPolicy, Stack, type StackProps, TimeZone } from 'aws-cdk-lib';
-import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnRoute, CfnStage, CorsHttpMethod, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as amplify from 'aws-cdk-lib/aws-amplify';
@@ -283,7 +283,7 @@ export class KambalKhataStack extends Stack {
     };
     http.addRoutes({ path: '/health', methods: [HttpMethod.GET], integration: via(queries) });
     // Aggregate counts for the landing page. Public on purpose; the handler returns no names.
-    http.addRoutes({ path: '/public/impact', methods: [HttpMethod.GET], integration: via(queries) });
+    const [impactRoute] = http.addRoutes({ path: '/public/impact', methods: [HttpMethod.GET], integration: via(queries) });
     const secured: [string, HttpMethod, lambda.IFunction][] = [
       ['/{proxy+}', HttpMethod.GET, queries],
       ['/bundles/{id}/claim', HttpMethod.POST, commands],
@@ -298,6 +298,8 @@ export class KambalKhataStack extends Stack {
     // Cap what an anonymous visitor can cost: a modest ceiling everywhere, a tighter one on the public route.
     const apiStage = http.defaultStage!.node.defaultChild as CfnStage;
     apiStage.defaultRouteSettings = { throttlingBurstLimit: 400, throttlingRateLimit: 200 };
+    // The route must exist before the stage can carry settings for it (CloudFormation orders by references only).
+    apiStage.addDependency(impactRoute!.node.defaultChild as CfnRoute);
     apiStage.routeSettings = { 'GET /public/impact': { ThrottlingBurstLimit: 40, ThrottlingRateLimit: 20 } };
 
     /* ------------------------------------------------- Scheduler ingest (§7.6) */

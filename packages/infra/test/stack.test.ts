@@ -117,4 +117,13 @@ describe('infrastructure (CDK)', () => {
       RouteSettings: { 'GET /public/impact': { ThrottlingBurstLimit: 40, ThrottlingRateLimit: 20 } },
     });
   });
+
+  it('the stage is created after the public route it throttles (a deploy failed once on this ordering)', () => {
+    const routes = t.findResources('AWS::ApiGatewayV2::Route');
+    const impactId = Object.keys(routes).find((k) => routes[k]!.Properties.RouteKey === 'GET /public/impact');
+    expect(impactId).toBeDefined();
+    const stages = t.findResources('AWS::ApiGatewayV2::Stage');
+    const http = Object.values(stages).find((s) => s.Properties.StageName === '$default');
+    expect(http!.DependsOn).toContain(impactId);
+  });
 });
