@@ -14,6 +14,7 @@ export * from './invariant';
 export * from './context';
 export * from './service';
 export * from './replanner';
+export * from './impact';
 export * from './queries';
 export * from './seed';
 export * from './replay';

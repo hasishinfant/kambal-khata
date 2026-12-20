@@ -1,4 +1,5 @@
 import { destinationScore, loadContext, rankDestinations, type Destination } from './context';
+import { computeImpact, type ImpactView } from './impact';
 import { computeInvariant } from './invariant';
 import { ITEMS, isItem, type Item } from './items';
 import { GSI, K } from './keys';
@@ -305,6 +306,11 @@ export class KhataQueries {
       .filter((e) => includeTest || !e.test)
       .sort((a, b) => b.ts.localeCompare(a.ts))
       .slice(0, limit);
+  }
+
+  /** Public, aggregate-only: counts and place names, never a person's name. */
+  async impact(): Promise<ImpactView> {
+    return computeImpact(await loadContext(this.store, this.now()));
   }
 
   async invariant(): Promise<InvariantReport> {

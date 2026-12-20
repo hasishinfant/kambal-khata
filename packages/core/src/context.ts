@@ -79,6 +79,11 @@ export interface Destination {
   distanceKm: number;
   tMinTonight: number | null;
   coldestHour: string | null;
+  /** Why it ranks here: last night's headcount, and how much of this bundle's items it still needs. */
+  lastNightOcc: number | null;
+  capacity: number;
+  needLeft: number;
+  needAsked: number;
 }
 
 /** Shelters that can take all of `items` right now (remaining ≥ n for each), best first. */
@@ -105,6 +110,10 @@ export function rankDestinations(
       distanceKm: Math.round(distanceKm * 10) / 10,
       tMinTonight: shelter.tMinTonight,
       coldestHour: shelter.coldestHour,
+      lastNightOcc: shelter.lastNightOcc,
+      capacity: shelter.capacity,
+      needLeft: entries.reduce((a, [item]) => a + (ctx.needs.find((x) => x.nsCode === shelter.nsCode && x.item === item)?.remaining ?? 0), 0),
+      needAsked: entries.reduce((a, [item]) => a + (ctx.needs.find((x) => x.nsCode === shelter.nsCode && x.item === item)?.requested ?? 0), 0),
     });
   }
   return out.sort((a, b) => b.score - a.score);

@@ -80,6 +80,9 @@ on('GET', '/health', 'none', 'queries', async (_req, _p, d) =>
   ok({ ok: true, service: 'kambal-khata', stage: d.stage, mode: d.mode, store: d.store.kind, time: new Date().toISOString() }),
 );
 
+/** Aggregate impact for the landing page: public on purpose, no names, no ledger lines. */
+on('GET', '/public/impact', 'none', 'queries', async (_req, _p, d) => ok({ ok: true, impact: await d.queries.impact() }));
+
 on('GET', '/me', 'any', 'queries', async (req) => ok({ ok: true, actor: req.actor }));
 
 on('GET', '/board', 'any', 'queries', async (_req, _p, d) => {

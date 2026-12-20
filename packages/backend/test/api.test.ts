@@ -150,3 +150,37 @@ describe('Cognito claims → actor', () => {
     expect(actorFromClaims(undefined)).toBeNull();
   });
 });
+
+describe('public impact (no sign-in)', () => {
+  it('answers without a token with aggregate numbers only', async () => {
+    const r = await api('GET', '/public/impact');
+    expect(r.status).toBe(200);
+    expect(r.body.ok).toBe(true);
+    expect(r.body.impact.units.asked).toBeGreaterThan(0);
+    expect(r.body.impact.units.open + r.body.impact.units.onTheWay + r.body.impact.units.delivered).toBe(r.body.impact.units.asked);
+    expect(JSON.stringify(r.body)).not.toMatch(/Ritu|Aman|vol-|runId|authorization/i);
+  });
+
+  it('reflects a claim straight away', async () => {
+    const before = (await api('GET', '/public/impact')).body.impact.units.onTheWay as number;
+    const board = (await api('GET', '/board', tok.ritu)).body;
+    const b = board.bundles[0];
+    const c = await api('POST', `/bundles/${b.bundleId}/claim`, tok.ritu, { nsCode: b.destinations[0].nsCode, idempotencyKey: newKey() });
+    expect(c.status).toBe(200);
+    const after = (await api('GET', '/public/impact')).body.impact.units.onTheWay as number;
+    expect(after).toBeGreaterThan(before);
+  });
+
+  it('keeps every other read behind sign-in', async () => {
+    for (const path of ['/board', '/ledger', '/invariant', '/proof', '/runs/active', '/points']) {
+      expect((await api('GET', path)).status, path).toBe(401);
+    }
+  });
+
+  it('tells a volunteer why each destination ranks where it does', async () => {
+    const board = (await api('GET', '/board', tok.ritu)).body;
+    const d = board.bundles[0].destinations[0];
+    expect(d).toMatchObject({ needLeft: expect.any(Number), needAsked: expect.any(Number), capacity: expect.any(Number) });
+    expect(d.needAsked).toBeGreaterThanOrEqual(d.needLeft);
+  });
+});
