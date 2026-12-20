@@ -28,6 +28,8 @@ export function isReplanRelevant(keys: { PK: string; SK: string }): boolean {
 }
 
 const SWEEP_GRACE_MS = 30_000;
+/** On a real table the check reads every item, so a busy night runs it at most this often. The 5-minute schedule is the backstop. */
+const INVARIANT_MIN_GAP_MS = 30_000;
 const LATENCY_SAMPLES = 200;
 const BOARD_ZONES: Zone[] = ['central', 'north', 'south', 'east', 'west'];
 
@@ -47,6 +49,7 @@ export interface LatencySample {
 export class Replanner {
   private chain: Promise<void> = Promise.resolve();
   lastInvariant: InvariantReport | null = null;
+  private lastCheckMs = 0;
 
   constructor(
     private readonly store: Store,
@@ -124,7 +127,8 @@ export class Replanner {
       }
     }
     await this.notifier.broadcast({ type: 'changed', at: now.toISOString(), records: relevant.length });
-    await this.checkInvariant();
+    const gap = this.store.kind === 'memory' ? 0 : INVARIANT_MIN_GAP_MS;
+    if (now.getTime() - this.lastCheckMs >= gap) await this.checkInvariant();
   }
 
   /** Spec R1: choose affected runs and offer each the best alternative shelter. */
@@ -224,6 +228,7 @@ export class Replanner {
    * lease is long past (safety net if a lease execution never started).
    */
   async checkInvariant(): Promise<InvariantReport> {
+    this.lastCheckMs = this.now().getTime();
     let items: Record<string, any>[] = [];
     let report: InvariantReport | null = null;
     let skew = 0;
