@@ -128,6 +128,18 @@ function mapReason(code: string | undefined): CancelReason {
   }
 }
 
+/** Proof-test records are scratch data: DynamoDB's TTL removes them a day after they are written. */
+export const TEST_TTL_SECONDS = 24 * 3600;
+/** An update that creates a test record (a stock row, for one) gets the same expiry. */
+export function withTestTtlOp<T extends { set?: Record<string, unknown> }>(op: T, nowMs = Date.now()): T {
+  return op.set?.test === true && op.set.ttl === undefined ? { ...op, set: { ...op.set, ttl: Math.floor(nowMs / 1000) + TEST_TTL_SECONDS } } : op;
+}
+export function withTestTtl<T extends StoreItem>(item: T, nowMs = Date.now()): T {
+  return (item as { test?: boolean }).test === true && (item as { ttl?: number }).ttl === undefined
+    ? { ...item, ttl: Math.floor(nowMs / 1000) + TEST_TTL_SECONDS }
+    : item;
+}
+
 const keyOnly = (k: Key) => marshall({ PK: k.PK, SK: k.SK });
 
 /**
@@ -205,7 +217,7 @@ export class DynamoStore implements Store {
     const e = new Expr();
     const ConditionExpression = e.cond(conds);
     try {
-      await this.client.send(new PutItemCommand({ TableName: this.table, Item: marshall(item, MARSHALL), ConditionExpression, ...e.attrs() }));
+      await this.client.send(new PutItemCommand({ TableName: this.table, Item: marshall(withTestTtl(item), MARSHALL), ConditionExpression, ...e.attrs() }));
     } catch (err) {
       if (err instanceof ConditionalCheckFailedException) throw new TxCancelled(['ConditionalCheckFailed'], ['put']);
       throw err;
@@ -214,7 +226,7 @@ export class DynamoStore implements Store {
 
   async update(op: Omit<Extract<TxOp, { type: 'update' }>, 'type' | 'label'>): Promise<void> {
     const e = new Expr();
-    const UpdateExpression = e.update({ type: 'update', label: 'update', ...op });
+    const UpdateExpression = e.update(withTestTtlOp({ type: 'update', label: 'update', ...op }));
     const ConditionExpression = e.cond(op.conds);
     try {
       await this.client.send(
@@ -237,10 +249,10 @@ export class DynamoStore implements Store {
       switch (op.type) {
         case 'put': {
           const ConditionExpression = e.cond(op.conds);
-          return { Put: { TableName: this.table, Item: marshall(op.item, MARSHALL), ConditionExpression, ...e.attrs() } };
+          return { Put: { TableName: this.table, Item: marshall(withTestTtl(op.item), MARSHALL), ConditionExpression, ...e.attrs() } };
         }
         case 'update': {
-          const UpdateExpression = e.update(op);
+          const UpdateExpression = e.update(withTestTtlOp(op));
           const ConditionExpression = e.cond(op.conds);
           return { Update: { TableName: this.table, Key: keyOnly(op.key), UpdateExpression, ConditionExpression, ...e.attrs() } };
         }

@@ -74,3 +74,35 @@ describe('DynamoStore compiles TxOps to TransactWriteItems (C1, C2)', () => {
     await expect(s.transact([{ type: 'check', label: 'a', key: { PK: 'a', SK: 'b' }, conds: [{ attr: 'PK', op: 'exists' }] }], 'k-12345678')).rejects.toBeInstanceOf(IdempotentParameterMismatch);
   });
 });
+
+describe('proof-test records expire (they used to pile up in the live table)', () => {
+  const store = new DynamoStore('KambalKhata', fakeClient().client);
+  const ttlOf = (item: Record<string, any> | undefined) => (item?.ttl as { N?: string } | undefined)?.N;
+
+  it('puts a ttl 24 hours ahead on a record marked test, and none on a real one', () => {
+    const [t, r] = store.compile([
+      { type: 'put', label: 'a', item: { PK: 'RUN#t', SK: 'META', test: true } },
+      { type: 'put', label: 'b', item: { PK: 'RUN#r', SK: 'META' } },
+    ]);
+    const ttl = Number(ttlOf(t!.Put!.Item));
+    const expected = Math.floor(Date.now() / 1000) + 24 * 3600;
+    expect(Math.abs(ttl - expected)).toBeLessThan(5);
+    expect(ttlOf(r!.Put!.Item)).toBeUndefined();
+  });
+
+  it('keeps a ttl the caller already set', () => {
+    const [t] = store.compile([{ type: 'put', label: 'a', item: { PK: 'IDEMP#x', SK: 'META', test: true, ttl: 123 } }]);
+    expect(ttlOf(t!.Put!.Item)).toBe('123');
+  });
+
+  it('gives an update that creates a test record (a stock row) the same expiry', () => {
+    const [u] = store.compile([{ type: 'update', label: 'stock', key: { PK: 'POINT#TP1', SK: 'STOCK#blanket' }, set: { test: true }, inc: { onHand: 5 } }]);
+    const names = u!.Update!.ExpressionAttributeNames!;
+    expect(Object.values(names)).toContain('ttl');
+  });
+
+  it('leaves an update to a real record alone', () => {
+    const [u] = store.compile([{ type: 'update', label: 'stock', key: { PK: 'POINT#P1', SK: 'STOCK#blanket' }, set: { updatedAt: 't' }, inc: { onHand: 5 } }]);
+    expect(Object.values(u!.Update!.ExpressionAttributeNames!)).not.toContain('ttl');
+  });
+});
