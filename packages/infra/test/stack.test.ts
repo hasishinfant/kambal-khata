@@ -93,7 +93,7 @@ describe('infrastructure (CDK)', () => {
     expect(headers).toContain("frame-ancestors ''none''"); // single quotes are doubled inside YAML
     expect(headers).toMatch(/\/_next\/static\/\*\*[\s\S]*immutable/);
     expect(headers).toMatch(/\/config\.json[\s\S]*no-store/);
-    expect(app!.Properties.CustomRules).toEqual([{ Source: '/<*>', Target: '/404.html', Status: '404' }]);
+    expect(app!.Properties.CustomRules).toEqual([{ Source: '/<*>', Target: '/404.html', Status: '404-200' }]);
   });
 
   it('the Content-Security-Policy allows only this region\'s API, Cognito and the map tiles', () => {

@@ -258,8 +258,8 @@ export class KambalKhataStack extends Stack {
       name: `kambal-khata-${stage}`,
       platform: 'WEB',
       customHeaders,
-      // A real 404 for unknown paths (the old 404-200 rule answered 200 for everything).
-      customRules: [{ source: '/<*>', target: '/404.html', status: '404' }],
+      // Unknown paths get 404.html with a 404 status. ("404" alone is a 302 redirect to the page.)
+      customRules: [{ source: '/<*>', target: '/404.html', status: '404-200' }],
     });
     const branch = new amplify.CfnBranch(this, 'WebMain', { appId: amplifyApp.attrAppId, branchName: 'main', stage: 'PRODUCTION' });
     const webOrigin = `https://${branch.branchName}.${amplifyApp.attrDefaultDomain}`;
