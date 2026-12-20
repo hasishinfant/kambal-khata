@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ArnFormat, CfnOutput, Duration, RemovalPolicy, Stack, type StackProps, TimeZone } from 'aws-cdk-lib';
-import { CorsHttpMethod, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as amplify from 'aws-cdk-lib/aws-amplify';
@@ -220,10 +220,46 @@ export class KambalKhataStack extends Stack {
     );
 
     /* -------------------------------------------------------------- HTTP API */
+    // Security headers on every response; hashed build files cached for a year; config.json never.
+    // connect-src names the API Gateway and Cognito hosts of this region (the API URL is created
+    // below, so the wildcard is by service and region).
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https://tile.openstreetmap.org",
+      `connect-src 'self' https://*.execute-api.${this.region}.amazonaws.com wss://*.execute-api.${this.region}.amazonaws.com https://cognito-idp.${this.region}.amazonaws.com`,
+      "font-src 'self' data:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join('; ');
+    const header = (key: string, value: string) => `      - key: '${key}'\n        value: '${value.replace(/'/g, "''")}'`;
+    const customHeaders = [
+      'customHeaders:',
+      "  - pattern: '**'",
+      '    headers:',
+      header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'),
+      header('X-Content-Type-Options', 'nosniff'),
+      header('X-Frame-Options', 'DENY'),
+      header('Referrer-Policy', 'strict-origin-when-cross-origin'),
+      header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()'),
+      header('Content-Security-Policy', csp),
+      "  - pattern: '/_next/static/**'",
+      '    headers:',
+      header('Cache-Control', 'public, max-age=31536000, immutable'),
+      "  - pattern: '/config.json'",
+      '    headers:',
+      header('Cache-Control', 'no-store'),
+      '',
+    ].join('\n');
     const amplifyApp = new amplify.CfnApp(this, 'Web', {
       name: `kambal-khata-${stage}`,
       platform: 'WEB',
-      customRules: [{ source: '/<*>', target: '/404.html', status: '404-200' }],
+      customHeaders,
+      // A real 404 for unknown paths (the old 404-200 rule answered 200 for everything).
+      customRules: [{ source: '/<*>', target: '/404.html', status: '404' }],
     });
     const branch = new amplify.CfnBranch(this, 'WebMain', { appId: amplifyApp.attrAppId, branchName: 'main', stage: 'PRODUCTION' });
     const webOrigin = `https://${branch.branchName}.${amplifyApp.attrDefaultDomain}`;
@@ -246,6 +282,8 @@ export class KambalKhataStack extends Stack {
       return i;
     };
     http.addRoutes({ path: '/health', methods: [HttpMethod.GET], integration: via(queries) });
+    // Aggregate counts for the landing page. Public on purpose; the handler returns no names.
+    http.addRoutes({ path: '/public/impact', methods: [HttpMethod.GET], integration: via(queries) });
     const secured: [string, HttpMethod, lambda.IFunction][] = [
       ['/{proxy+}', HttpMethod.GET, queries],
       ['/bundles/{id}/claim', HttpMethod.POST, commands],
@@ -257,6 +295,10 @@ export class KambalKhataStack extends Stack {
       ['/replay/policy', HttpMethod.POST, proof],
     ];
     for (const [path, method, f] of secured) http.addRoutes({ path, methods: [method], integration: via(f), authorizer });
+    // Cap what an anonymous visitor can cost: a modest ceiling everywhere, a tighter one on the public route.
+    const apiStage = http.defaultStage!.node.defaultChild as CfnStage;
+    apiStage.defaultRouteSettings = { throttlingBurstLimit: 400, throttlingRateLimit: 200 };
+    apiStage.routeSettings = { 'GET /public/impact': { ThrottlingBurstLimit: 40, ThrottlingRateLimit: 20 } };
 
     /* ------------------------------------------------- Scheduler ingest (§7.6) */
     const ist = TimeZone.ASIA_KOLKATA;

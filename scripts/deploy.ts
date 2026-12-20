@@ -17,7 +17,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { join, relative, sep } from 'node:path';
 import { AmplifyClient, CreateDeploymentCommand, GetJobCommand, StartDeploymentCommand } from '@aws-sdk/client-amplify';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { DEMO_USERS } from '@kk/core';
 import { zipSync } from 'fflate';
+import { buildWebConfig } from '../packages/infra/lib/web-config';
 
 const root = join(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -56,6 +58,7 @@ async function deployInfra() {
 }
 
 async function seed(o: Outputs) {
+  let written: { userId: string; name: string; role: string; nsCode?: string; password: string }[] | undefined;
   console.log('\nSeeding shelters, forecast, the replay night and demo users…');
   const lambda = new LambdaClient({ region: o.Region });
   const res = await lambda.send(
@@ -76,7 +79,9 @@ async function seed(o: Outputs) {
     const file = join(root, 'demo-users.local.json');
     writeFileSync(file, `${JSON.stringify({ stage, webUrl: o.WebUrl, note: 'Demo sign-ins. Gitignored; never commit this file.', users: out.users }, null, 2)}\n`);
     console.log(`  ${out.users.length} demo users; sign-ins written to ${relative(root, file)} (gitignored).`);
+    written = out.users;
   }
+  return written;
 }
 
 function zipDir(dir: string) {
@@ -92,14 +97,18 @@ function zipDir(dir: string) {
   return zipSync(files, { level: 9 });
 }
 
-async function publishWeb(o: Outputs) {
-  const config = {
-    mode: 'aws',
-    stage,
-    apiUrl: o.HttpApiUrl,
-    wsUrl: o.WsUrl,
-    cognito: { region: o.Region, userPoolId: o.UserPoolId, clientId: o.UserPoolClientId },
-  };
+/** Passwords from the seed we just ran, or from the file an earlier deploy wrote. */
+function demoSignIns(fresh: { userId: string; name: string; role: string; nsCode?: string; password: string }[] | undefined) {
+  if (fresh?.length) return fresh;
+  const file = join(root, 'demo-users.local.json');
+  if (!existsSync(file)) return [];
+  return (JSON.parse(readFileSync(file, 'utf8')) as { users?: NonNullable<typeof fresh> }).users ?? [];
+}
+
+async function publishWeb(o: Outputs, seeded?: { userId: string; name: string; role: string; nsCode?: string; password: string }[]) {
+  // The sign-ins ride along in config.json, so the deployed page can offer one-click demo accounts.
+  const blurbs = Object.fromEntries(DEMO_USERS.map((u) => [u.userId, u.blurb]));
+  const config = buildWebConfig(stage, o as never, demoSignIns(seeded), blurbs);
   const publicDir = join(root, 'packages', 'web', 'public');
   const configFile = join(publicDir, 'config.json');
   mkdirSync(publicDir, { recursive: true });
@@ -133,8 +142,8 @@ async function publishWeb(o: Outputs) {
 async function main() {
   if (!flag('skip-infra')) await deployInfra();
   const o = readOutputs();
-  if (!flag('skip-seed')) await seed(o);
-  if (!flag('skip-web')) await publishWeb(o);
+  const seeded = flag('skip-seed') ? undefined : await seed(o);
+  if (!flag('skip-web')) await publishWeb(o, seeded);
   console.log(`\nDone.
   Web app:    ${o.WebUrl}
   API:        ${o.HttpApiUrl}

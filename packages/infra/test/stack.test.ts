@@ -85,4 +85,36 @@ describe('infrastructure (CDK)', () => {
     t.resourceCountIs('AWS::Amplify::App', 1);
     t.hasResourceProperties('AWS::Amplify::Branch', { BranchName: 'main' });
   });
+
+  it('Amplify serves security headers, caches hashed assets for a year, never caches config.json, and 404s unknown paths', () => {
+    const [app] = Object.values(t.findResources('AWS::Amplify::App'));
+    const headers = String(app!.Properties.CustomHeaders);
+    for (const h of ['Strict-Transport-Security', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Content-Security-Policy']) expect(headers).toContain(h);
+    expect(headers).toContain("frame-ancestors ''none''"); // single quotes are doubled inside YAML
+    expect(headers).toMatch(/\/_next\/static\/\*\*[\s\S]*immutable/);
+    expect(headers).toMatch(/\/config\.json[\s\S]*no-store/);
+    expect(app!.Properties.CustomRules).toEqual([{ Source: '/<*>', Target: '/404.html', Status: '404' }]);
+  });
+
+  it('the Content-Security-Policy allows only this region\'s API, Cognito and the map tiles', () => {
+    const [app] = Object.values(t.findResources('AWS::Amplify::App'));
+    const csp = /Content-Security-Policy'\n\s+value: '([^\n]*)'/.exec(String(app!.Properties.CustomHeaders))?.[1] ?? '';
+    expect(csp).toContain('https://*.execute-api.ap-southeast-2.amazonaws.com');
+    expect(csp).toContain('https://cognito-idp.ap-southeast-2.amazonaws.com');
+    expect(csp).toContain('https://tile.openstreetmap.org');
+    expect(csp).not.toMatch(/(^|\s)\*(\s|;|$)/); // no bare wildcard source
+  });
+
+  it('the public impact route is the only data route without the JWT authoriser, and it is throttled', () => {
+    const routes = Object.values(t.findResources('AWS::ApiGatewayV2::Route'))
+      .map((r) => r.Properties)
+      .filter((r) => /^(GET|POST|PUT) /.test(r.RouteKey)); // HTTP API only; the WebSocket has its own routes
+    const open = routes.filter((r) => r.AuthorizationType === 'NONE').map((r) => r.RouteKey).sort();
+    expect(open).toEqual(['GET /health', 'GET /public/impact']);
+    for (const r of routes.filter((x) => x.AuthorizationType !== 'NONE')) expect(r.AuthorizationType).toBe('JWT');
+    t.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      DefaultRouteSettings: { ThrottlingBurstLimit: 400, ThrottlingRateLimit: 200 },
+      RouteSettings: { 'GET /public/impact': { ThrottlingBurstLimit: 40, ThrottlingRateLimit: 20 } },
+    });
+  });
 });
