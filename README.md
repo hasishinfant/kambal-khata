@@ -69,7 +69,7 @@ Seven evaluation tests, run against the deployed AWS stack (DynamoDB, Step Funct
 | E7 | Urgency vs first come, first served | Same night, same stock, two policies (simulation) | See below |
 
 E1–E4 also run as integration tests against a real DynamoDB table (`npm run test:it`, 4 of 4
-pass), and the full unit suite (67 tests) runs on every push in CI.
+pass), and the full unit suite (104 tests) runs on every push in CI.
 
 **E7, urgency vs first come, first served.** A replay of the night on the real shelters and
 forecast, with the same stock. With 6 volunteers from 19:00 there is time for everything and the
