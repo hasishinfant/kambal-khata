@@ -1,4 +1,4 @@
-import { K, type Notifier, type ProofKit, type ProofResult, type ProofTest, PROOF_TESTS, runProof, type Store } from '@kk/core';
+import { type Cond, K, type Notifier, type ProofKit, type ProofResult, type ProofTest, PROOF_TESTS, runProof, type Store, TxCancelled } from '@kk/core';
 
 export interface ProofStatus {
   test: ProofTest;
@@ -23,10 +23,20 @@ export async function readAllProofs(store: Store): Promise<ProofStatus[]> {
   return Promise.all(PROOF_TESTS.map((t) => readProof(store, t)));
 }
 
-export async function markQueued(store: Store, test: ProofTest, by: string): Promise<ProofStatus> {
+/** Queues a test, but only if none is queued or running: two clicks cannot start it twice. */
+export async function markQueued(store: Store, test: ProofTest, by: string): Promise<ProofStatus | null> {
   const s: ProofStatus = { test, status: 'queued', requestedBy: by, queuedAt: new Date().toISOString() };
-  await store.put({ ...K.sys(sysName(test)), entity: 'sys', ...s });
-  return s;
+  const item = { ...K.sys(sysName(test)), entity: 'sys', ...s };
+  // First run ever: no record yet. Otherwise only a finished or idle record may be replaced.
+  for (const conds of [[{ attr: 'PK', op: 'not_exists' }], [{ attr: 'status', op: 'in', values: ['idle', 'done', 'error'] }]] as Cond[][]) {
+    try {
+      await store.put(item, conds);
+      return s;
+    } catch (e) {
+      if (!(e instanceof TxCancelled)) throw e;
+    }
+  }
+  return null;
 }
 
 /** Run one evaluation test and record its result in SYS#proof-<test>. Never throws. */
