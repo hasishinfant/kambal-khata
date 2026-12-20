@@ -6,6 +6,8 @@ A custody ledger for donated blankets and jackets going to Delhi's night shelter
 always in exactly one place: at a collection point, held for a volunteer, on the road, or
 delivered.
 
+**Live app:** https://main.d2l1f4206tge2u.amplifyapp.com (one-tap demo sign-in for every role)
+
 ## The problem
 
 Every winter, Delhi's night shelters run by DUSIB (383 of them) fill up on the coldest nights,
