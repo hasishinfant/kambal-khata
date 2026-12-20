@@ -19,7 +19,7 @@ import type {
   Run,
   Shelter,
 } from './types';
-import { backoffMs, isValidKey, newId, sleep } from './util';
+import { backoffMs, IST_OFFSET_MIN, isValidKey, newId, sleep } from './util';
 
 /* ------------------------------------------------------------------ ports */
 
@@ -84,6 +84,8 @@ const fail = (code: ErrorCode, message: Bilingual, extra: Partial<Fail> = {}): F
 export const hasRole = (actor: Actor, role: Role) => actor.roles.includes(role);
 
 const MAX_ATTEMPTS = 8;
+/** Same ceiling as a shelter's posted need. */
+export const MAX_DONATION_QTY = 5000;
 const IDEM_TTL_S = 24 * 3600;
 
 function entries(items: ItemQty): [Item, number][] {
@@ -94,6 +96,23 @@ function entries(items: ItemQty): [Item, number][] {
 export function recomputeNeed(requested: number, delivered: number, committed: number) {
   const outstanding = requested - delivered;
   return { remaining: Math.max(0, outstanding - committed), overBy: Math.max(0, committed - outstanding) };
+}
+
+/**
+ * One transaction step: take `n` committed units off a shelter's need and recompute what it still
+ * needs. Used when a claim is released and when a volunteer is re-routed away from a shelter.
+ */
+function uncommitNeedOp(need: Need, nsCode: string, item: Item, n: number, ctx: PlanContext, now: string, label: string): TxOp {
+  const committed = need.committed - n;
+  const { remaining, overBy } = recomputeNeed(need.requested, need.delivered, committed);
+  return {
+    type: 'update',
+    label,
+    key: K.need(nsCode, item),
+    set: { committed, remaining, overBy, updatedAt: now, urgency: needUrgency(ctx, { nsCode, remaining, requested: need.requested }) },
+    inc: { version: 1 },
+    conds: [{ attr: 'version', op: 'eq', value: need.version }],
+  };
 }
 
 function ledgerOp(
@@ -433,7 +452,7 @@ export class KhataService {
 
   private releasedFail(run: Run): Fail {
     return run.releaseCause === 'lease-expired'
-      ? fail('LEASE_EXPIRED', MSG.leaseExpired(run.releasedAt ? new Date(Date.parse(run.releasedAt) + 330 * 60_000).toISOString() : null), { run })
+      ? fail('LEASE_EXPIRED', MSG.leaseExpired(run.releasedAt ? new Date(Date.parse(run.releasedAt) + IST_OFFSET_MIN * 60_000).toISOString() : null), { run })
       : fail('RELEASED', MSG.released(), { run });
   }
 
@@ -591,22 +610,7 @@ export class KhataService {
             conds: [{ attr: 'reserved', op: 'gte', value: n }],
           }),
         ),
-        ...items.flatMap(([item, n], i): TxOp[] => {
-          const need = needs[i];
-          if (!need) return [];
-          const committed = need.committed - n;
-          const { remaining, overBy } = recomputeNeed(need.requested, need.delivered, committed);
-          return [
-            {
-              type: 'update',
-              label: `need:${item}`,
-              key: K.need(run.destShelter, item),
-              set: { committed, remaining, overBy, updatedAt: now, urgency: needUrgency(ctx, { nsCode: need.nsCode, remaining, requested: need.requested }) },
-              inc: { version: 1 },
-              conds: [{ attr: 'version', op: 'eq', value: need.version }],
-            },
-          ];
-        }),
+        ...items.flatMap(([item, n], i): TxOp[] => (needs[i] ? [uncommitNeedOp(needs[i]!, run.destShelter, item, n, ctx, now, `need:${item}`)] : [])),
         ...items.map(([item, n]) =>
           ledgerOp(now, {
             eventId: `${runId}.${cause}.${item}`,
@@ -784,22 +788,7 @@ export class KhataService {
           set: { destShelter: newNs, updatedAt: now },
           conds: [{ attr: 'runId', op: 'eq', value: runId }],
         },
-        ...items.flatMap(([item, n], i): TxOp[] => {
-          const need = oldNeeds[i];
-          if (!need) return [];
-          const committed = need.committed - n;
-          const { remaining, overBy } = recomputeNeed(need.requested, need.delivered, committed);
-          return [
-            {
-              type: 'update',
-              label: `oldNeed:${item}`,
-              key: K.need(oldNs, item),
-              set: { committed, remaining, overBy, updatedAt: now, urgency: needUrgency(ctx, { nsCode: oldNs, remaining, requested: need.requested }) },
-              inc: { version: 1 },
-              conds: [{ attr: 'version', op: 'eq', value: need.version }],
-            },
-          ];
-        }),
+        ...items.flatMap(([item, n], i): TxOp[] => (oldNeeds[i] ? [uncommitNeedOp(oldNeeds[i]!, oldNs, item, n, ctx, now, `oldNeed:${item}`)] : [])),
         ...items.map(
           ([item, n]): TxOp => ({
             type: 'update',
@@ -879,6 +868,7 @@ export class KhataService {
     const { pointId, item, qty, bundleSize, idempotencyKey: key } = input;
     if (!isItem(item)) return fail('INVALID', MSG.invalid('unknown item'));
     if (!Number.isInteger(qty) || qty < 1 || !Number.isInteger(bundleSize) || bundleSize < 1) return fail('INVALID', MSG.invalid('qty and bundleSize must be positive whole numbers'));
+    if (qty > MAX_DONATION_QTY) return fail('INVALID', MSG.invalid(`qty must be at most ${MAX_DONATION_QTY}`));
     const count = Math.ceil(qty / bundleSize);
     if (count > 90) return fail('INVALID', MSG.invalid('at most 90 bundles per intake'));
     if (!isValidKey(key)) return fail('INVALID', MSG.invalid('idempotencyKey'));

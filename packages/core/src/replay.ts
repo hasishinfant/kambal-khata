@@ -3,7 +3,7 @@ import type { Item } from './items';
 import type { DemoSeed } from './seed';
 import type { Shelter } from './types';
 import { hoursUntil, urgencyParts, urgencyScore } from './urgency';
-import { mulberry32, round } from './util';
+import { IST_OFFSET_MIN, mulberry32, round } from './util';
 
 /**
  * Spec E7: replay one night on real shelters and real forecasts with the same seeded stock
@@ -81,10 +81,10 @@ interface SimNeed {
 
 function defaultStart(now: Date): Date {
   // 19:00 IST of the current night (13:30 UTC). Before 09:00 IST, that is yesterday evening.
-  const d = new Date(now.getTime() + 330 * 60_000);
+  const d = new Date(now.getTime() + IST_OFFSET_MIN * 60_000);
   if (d.getUTCHours() < 9) d.setUTCDate(d.getUTCDate() - 1);
   d.setUTCHours(19, 0, 0, 0);
-  return new Date(d.getTime() - 330 * 60_000);
+  return new Date(d.getTime() - IST_OFFSET_MIN * 60_000);
 }
 
 export function simulateNight(shelters: Map<string, Shelter>, seed: DemoSeed, policy: Policy, now: Date, opts: SimOptions = {}): SimResult {
@@ -185,7 +185,7 @@ export function simulateNight(shelters: Map<string, Shelter>, seed: DemoSeed, po
   const urgentNeedUnits = seed.needs.filter((n) => urgent.has(n.nsCode)).reduce((a, n) => a + n.requested, 0);
   const urgentMet = trips.filter((x) => x.urgentShelter && x.beforeColdest).reduce((a, x) => a + x.qty, 0);
   const hours = trips.map((x) => {
-    const d = new Date(Date.parse(x.deliveredAt) + 330 * 60_000);
+    const d = new Date(Date.parse(x.deliveredAt) + IST_OFFSET_MIN * 60_000);
     const h = d.getUTCHours() + d.getUTCMinutes() / 60;
     return h < 12 ? h + 24 : h;
   });
@@ -248,7 +248,7 @@ export function policySweep(shelters: Map<string, Shelter>, seed: DemoSeed, now:
   const out: PolicyScenario[] = [];
   for (const offset of SWEEP_START_OFFSETS_H) {
     const start = new Date(base.getTime() + offset * 3_600_000);
-    const ist = new Date(start.getTime() + 330 * 60_000);
+    const ist = new Date(start.getTime() + IST_OFFSET_MIN * 60_000);
     const startIst = `${String(ist.getUTCHours()).padStart(2, '0')}:${String(ist.getUTCMinutes()).padStart(2, '0')}`;
     for (const volunteers of SWEEP_VOLUNTEERS) {
       const o = { ...opts, volunteers, start: start.toISOString() };

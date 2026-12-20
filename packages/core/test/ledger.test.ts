@@ -343,3 +343,14 @@ describe('donation intake', () => {
     expect(computeInvariant(await store.scanAll()).drift).toBe(0);
   });
 });
+
+describe('donation limits', () => {
+  it('refuses a quantity above 5000 instead of letting the database reject it', async () => {
+    const { service } = await world();
+    const big = await service.donate(coord, { pointId: 'P2', item: 'blanket', qty: 5001, bundleSize: 10, idempotencyKey: newKey() });
+    expect(big.ok).toBe(false);
+    expect(!big.ok && big.code).toBe('INVALID');
+    const huge = await service.donate(coord, { pointId: 'P2', item: 'blanket', qty: 1e130, bundleSize: 10, idempotencyKey: newKey() });
+    expect(!huge.ok && huge.code).toBe('INVALID');
+  });
+});

@@ -1,6 +1,7 @@
+import { IST_OFFSET_MIN } from '@kk/core';
 import type { Lang } from './i18n';
 
-const IST = 330 * 60_000;
+const IST = IST_OFFSET_MIN * 60_000;
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_HI = ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुला', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'];
 
